@@ -93,6 +93,12 @@ const getShareUrl = (video: Video): string =>
     ? `https://www.youtube.com/watch?v=${video.src}`
     : new URL(video.src, window.location.href).href;
 
+// Shown until a video is ready. Read from the metadata in index.html, because
+// document.title already holds a video title after a hot reload
+const DEFAULT_PAGE_TITLE =
+  document.querySelector<HTMLMetaElement>('meta[property="og:title"]')
+    ?.content ?? "Web TV";
+
 const formatTime = (timeInSeconds: number): string => {
   /* ... same ... */
   if (isNaN(timeInSeconds) || timeInSeconds === Infinity || timeInSeconds < 0)
@@ -199,6 +205,14 @@ const TVApp: React.FC = () => {
     setShowPlaceholder(true);
     setIsPlaying(false);
   };
+
+  const knownTitle = currentVideo?.title ?? playerTitle;
+  useEffect(() => {
+    document.title =
+      knownTitle && !showPlaceholder
+        ? `${knownTitle} - Web TV`
+        : DEFAULT_PAGE_TITLE;
+  }, [knownTitle, showPlaceholder]);
 
   // Toggle Play/Pause
   const togglePlayPause = useCallback(() => {
@@ -498,7 +512,7 @@ const TVApp: React.FC = () => {
   }
 
   const Player = players[currentVideo.source];
-  const videoTitle = currentVideo.title ?? (playerTitle || currentVideo.src);
+  const videoTitle = knownTitle || currentVideo.src;
   const appClass = [
     "tv-app",
     isFullscreen && "fullscreen",
@@ -524,6 +538,12 @@ const TVApp: React.FC = () => {
       <div className='top-bar'>
         <span className='video-name' title={videoTitle}>
           {videoTitle}
+        </span>
+        <span
+          className='video-position'
+          aria-label={`Video ${currentVideoIndex + 1} of ${currentChannel.videos.length}`}
+        >
+          {currentVideoIndex + 1}/{currentChannel.videos.length}
         </span>
         <button
           type='button'

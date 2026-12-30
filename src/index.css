@@ -64,14 +64,23 @@ body {
 }
 
 .video-name {
-  flex: 1;
   min-width: 0;
-  padding: 0 6px;
+  padding-left: 6px;
   font-size: 0.9em;
   color: #ddd;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.video-position {
+  flex: none;
+  /* Pushes the channel selector to the right */
+  margin-right: auto;
+  padding: 0 6px;
+  font-size: 0.8em;
+  font-variant-numeric: tabular-nums;
+  color: #aaa;
 }
 
 /* --- Video: the largest box with the video's ratio that fits the stage --- */
@@ -344,6 +353,7 @@ body {
 
 /* Readable over bright videos */
 .fullscreen .video-name,
+.fullscreen .video-position,
 .fullscreen .time-display {
   color: #ffffff;
   text-shadow: 0 0 3px #000000, 0 0 6px #000000;
