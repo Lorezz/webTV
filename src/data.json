@@ -1,32 +1,5 @@
 [
   {
-    "id": "prova",
-    "name": "prova",
-    "source": "local",
-    "videos": [
-      {
-        "id": "prova-dji202610111558470001d720p",
-        "src": "/videos/prova/DJI_20261011155847_0001_D_720p.mp4",
-        "filename": "DJI_20261011155847_0001_D_720p.mp4"
-      },
-      {
-        "id": "prova-delfi-demo-realtime",
-        "src": "/videos/prova/delfi-demo-realtime.mp4",
-        "filename": "delfi-demo-realtime.mp4"
-      },
-      {
-        "id": "prova-m2-res1080p",
-        "src": "/videos/prova/m2-res_1080p.mp4",
-        "filename": "m2-res_1080p.mp4"
-      },
-      {
-        "id": "prova-video5012834864362161909",
-        "src": "/videos/prova/video5012834864362161909.mp4",
-        "filename": "video5012834864362161909.mp4"
-      }
-    ]
-  },
-  {
     "id": "claudia",
     "name": "claudia",
     "source": "youtube",
