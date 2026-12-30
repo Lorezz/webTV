@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { channels as channelsData } from "./channels";
+import { AboutDialog } from "./AboutDialog";
 import { ShareDialog } from "./ShareDialog";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { LocalPlayer } from "./players/LocalPlayer";
@@ -99,6 +100,8 @@ const DEFAULT_PAGE_TITLE =
   document.querySelector<HTMLMetaElement>('meta[property="og:title"]')
     ?.content ?? "Web TV";
 
+const isDialogOpen = () => document.querySelector("dialog[open]") !== null;
+
 const formatTime = (timeInSeconds: number): string => {
   /* ... same ... */
   if (isNaN(timeInSeconds) || timeInSeconds === Infinity || timeInSeconds < 0)
@@ -139,6 +142,7 @@ const TVApp: React.FC = () => {
 
   const playerRef = useRef<PlayerHandle>(null);
   const shortcutsRef = useRef<HTMLDialogElement>(null);
+  const aboutRef = useRef<HTMLDialogElement>(null);
   const shareRef = useRef<HTMLDialogElement>(null);
   // Set on opening, so it doesn't change if the next video starts meanwhile
   const [shared, setShared] = useState({ title: "", url: "" });
@@ -280,7 +284,7 @@ const TVApp: React.FC = () => {
   const toggleShortcuts = useCallback(() => {
     const dialog = shortcutsRef.current;
     if (dialog?.open) dialog.close();
-    else if (!shareRef.current?.open) dialog?.showModal();
+    else if (!isDialogOpen()) dialog?.showModal();
   }, []);
 
   // Channel and video navigation, wrapping around at both ends
@@ -343,8 +347,7 @@ const TVApp: React.FC = () => {
         // Don't hide anything while the channel list or a dialog is open
         if (
           document.activeElement?.tagName === "SELECT" ||
-          shortcutsRef.current?.open ||
-          shareRef.current?.open
+          isDialogOpen()
         )
           return scheduleIdle();
         idle = true;
@@ -408,7 +411,7 @@ const TVApp: React.FC = () => {
         if (!event.repeat) toggleShortcuts();
         return;
       }
-      if (shortcutsRef.current?.open || shareRef.current?.open) return;
+      if (isDialogOpen()) return;
       // Holding a key down only makes sense for moving around
       if (event.repeat && !key.startsWith("arrow") && !"jl".includes(key))
         return;
@@ -536,15 +539,26 @@ const TVApp: React.FC = () => {
         {areControlsHidden ? <ControlsHiddenIcon /> : <ControlsShownIcon />}
       </button>
       <div className='top-bar'>
-        <span className='video-name' title={videoTitle}>
-          {videoTitle}
-        </span>
-        <span
-          className='video-position'
-          aria-label={`Video ${currentVideoIndex + 1} of ${currentChannel.videos.length}`}
+        <button
+          type='button'
+          className='logo-button'
+          onClick={() => aboutRef.current?.showModal()}
+          aria-label='About Web TV'
+          title='About Web TV'
         >
-          {currentVideoIndex + 1}/{currentChannel.videos.length}
-        </span>
+          <img src='/logo.png' alt='' />
+        </button>
+        <div className='video-heading'>
+          <span className='video-name' title={videoTitle}>
+            {videoTitle}
+          </span>
+          <span
+            className='video-position'
+            aria-label={`Video ${currentVideoIndex + 1} of ${currentChannel.videos.length}`}
+          >
+            {currentVideoIndex + 1}/{currentChannel.videos.length}
+          </span>
+        </div>
         <button
           type='button'
           className={buttonClass("ArrowUp")}
@@ -723,6 +737,7 @@ const TVApp: React.FC = () => {
         )}
       </div>
       <ShortcutsDialog ref={shortcutsRef} />
+      <AboutDialog ref={aboutRef} />
       <ShareDialog ref={shareRef} {...shared} />
     </div>
   );

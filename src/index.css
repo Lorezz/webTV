@@ -63,6 +63,31 @@ body {
   cursor: pointer;
 }
 
+.logo-button {
+  flex: none;
+  width: var(--touch-size);
+  height: var(--touch-size);
+  padding: 5px;
+  background: none;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.logo-button img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.video-heading {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+}
+
 .video-name {
   min-width: 0;
   padding-left: 6px;
@@ -75,8 +100,6 @@ body {
 
 .video-position {
   flex: none;
-  /* Pushes the channel selector to the right */
-  margin-right: auto;
   padding: 0 6px;
   font-size: 0.8em;
   font-variant-numeric: tabular-nums;
@@ -290,6 +313,8 @@ body {
 }
 
 .icon-button:focus-visible,
+.logo-button:focus-visible,
+.dialog a:focus-visible,
 .text-button:focus-visible,
 .share-url:focus-visible,
 .channel-select:focus-visible {
@@ -297,8 +322,26 @@ body {
   outline-offset: 1px;
 }
 
-/* Narrow screens: the seek bar gets its own row */
+/* Narrow screens: the title and the seek bar get their own rows */
 @media (max-width: 600px) {
+  .top-bar {
+    flex-wrap: wrap;
+  }
+
+  .logo-button {
+    margin-right: auto;
+  }
+
+  /* What's left of the row by the logo, the two arrows and the hide button */
+  .channel-select {
+    max-width: calc(100vw - 2rem - 4 * (var(--touch-size) + 6px));
+  }
+
+  .video-heading {
+    order: 1;
+    flex-basis: 100%;
+  }
+
   .bottom-bar {
     flex-wrap: wrap;
   }
@@ -441,6 +484,33 @@ body {
   background-color: #2a2a2a;
   border: 1px solid #555;
   border-radius: 4px;
+}
+
+.dialog a {
+  color: #7fb0ff;
+}
+
+.about {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 0.75rem;
+}
+
+.about img {
+  flex: none;
+}
+
+.about p {
+  margin: 0;
+  line-height: 1.4;
+}
+
+.about-links {
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+  line-height: 1.8;
 }
 
 .share-title {
