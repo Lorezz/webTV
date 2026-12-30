@@ -180,7 +180,7 @@ body {
 
 .progress-bar {
   height: 100%;
-  background-color: #ff0000;
+  background-color: #2f7bff;
   border-radius: 4px;
 }
 
@@ -194,11 +194,11 @@ body {
 .progress-thumb::before {
   content: '';
   position: absolute;
-  top: calc(50% - 8px);
-  left: -8px;
-  width: 16px;
-  height: 16px;
-  background-color: #ff0000;
+  top: calc(50% - 6px);
+  left: -6px;
+  width: 12px;
+  height: 12px;
+  background-color: #ffffff;
 }
 
 /* Players report the time about every 0.25s: a slightly longer glide joins the steps */
