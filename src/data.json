@@ -32,6 +32,9 @@
     "source": "youtube",
     "videos": [
       {
+        "src": "https://www.youtube.com/watch?v=6yX9HbijZic"
+      },
+      {
         "src": "https://www.youtube.com/watch?v=Z6_ENp_fO_Y"
       },
       {
@@ -39,6 +42,12 @@
       },
       {
         "src": "https://www.youtube.com/watch?v=VwCxiTVqrqY"
+      },
+      {
+        "src": "https://www.youtube.com/watch?v=Xlv2ItaDDcA"
+      },
+      {
+        "src": "https://www.youtube.com/watch?v=7Q1Tn6C_H_g"
       }
     ]
   },
