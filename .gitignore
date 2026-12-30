@@ -22,3 +22,9 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Original full-size videos
+/originals/
+
+# Local-only videos
+/public/videos/prova/

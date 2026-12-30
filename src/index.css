@@ -50,13 +50,26 @@ body {
   border-radius: inherit;
 }
 
-.video-container video {
+.player {
+  width: 100%;
+  height: 100%;
+  transition: opacity var(--fade-duration) ease-in-out;
+}
+
+.player video,
+.player iframe {
   width: 100%;
   height: 100%;
   object-fit: contain;
   display: block;
-  opacity: 1;
-  transition: opacity var(--fade-duration) ease-in-out;
+  border: 0;
+}
+
+.youtube-player {
+  width: 100%;
+  height: 100%;
+  /* Clicks and keyboard focus stay in the app, or the arrow keys would stop working */
+  pointer-events: none;
 }
 
 /* .video-container.fading video { NO LONGER NEEDED if style opacity is directly managed */
@@ -92,15 +105,23 @@ body {
   /* Fixed height for alignment */
 }
 
-.progress-bar-container {
+/* Taller than the visible bar, so it is easy to grab */
+.progress-seek-area {
   flex-grow: 1;
+  margin-right: 10px;
+  padding: 6px 0;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+
+.progress-bar-container {
   height: 8px;
   background-color: #444;
   /* Darker background for the track */
   border-radius: 4px;
   overflow: hidden;
   /* To round the inner bar */
-  margin-right: 10px;
 }
 
 .progress-bar {

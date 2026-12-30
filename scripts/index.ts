@@ -12,6 +12,7 @@ interface Video {
 interface Channel {
   id: string;
   name: string;
+  source: "local";
   videos: Video[];
 }
 
@@ -19,6 +20,8 @@ interface Channel {
 const publicFolderPath = path.resolve("../public"); // Assumes script is in 'scripts' folder, public is one level up
 const videosBaseDir = "videos"; // The name of your main videos folder inside 'public'
 const outputFilePath = path.resolve("../src/channelsData.json"); // Output path for the JSON
+
+const defaultChannel = "prova"; // Folder shown first when the app opens
 
 const allowedVideoExtensions = [".mp4", ".webm", ".ogv", ".mov"]; // Add more if needed
 
@@ -43,7 +46,11 @@ async function scanVideos(): Promise<Channel[]> {
     const channelFolders = fs
       .readdirSync(videosRootPath, { withFileTypes: true })
       .filter((dirent) => dirent.isDirectory())
-      .map((dirent) => dirent.name);
+      .map((dirent) => dirent.name)
+      .sort(
+        (a, b) =>
+          Number(b === defaultChannel) - Number(a === defaultChannel)
+      );
 
     for (const channelFolderName of channelFolders) {
       const channelId = generateId(channelFolderName);
@@ -75,6 +82,7 @@ async function scanVideos(): Promise<Channel[]> {
         channelsData.push({
           id: channelId,
           name: channelFolderName, // Use folder name as channel name (can be customized)
+          source: "local",
           videos: videos,
         });
       } else {

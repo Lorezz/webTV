@@ -1,5 +1,10 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import channelsDataFromFile from "./data.json";
+import { channels as channelsData } from "./channels";
+import { LocalPlayer } from "./players/LocalPlayer";
+import { YouTubePlayer } from "./players/YouTubePlayer";
+import { preloadVideoAsBlob } from "./players/preload";
+import type { Video } from "./channels";
+import type { PlayerHandle } from "./players/types";
 
 // --- Icons (simple SVG for example) ---
 const PlayIcon = () => (
@@ -26,61 +31,11 @@ const FullscreenExitIcon = () => (
   </svg>
 );
 
-// --- Data Structures & Constants (same as before) ---
-interface Video {
-  id: string;
-  src: string;
-  filename: string;
-}
-interface Channel {
-  id: string;
-  name: string;
-  videos: Video[];
-}
 const FADE_DURATION_MS = 300;
 const PRELOAD_AHEAD_COUNT = 2;
-const MAX_CONCURRENT_PRELOADS = 3;
 
-const channelsData: Channel[] = channelsDataFromFile;
+const players = { local: LocalPlayer, youtube: YouTubePlayer };
 
-// --- Preloading Logic (same as before) ---
-const preloadedVideoBlobs = new Map<string, string>();
-const pendingPreloads = new Map<string, Promise<string>>();
-const blobUrlEvictionQueue: string[] = [];
-const preloadVideoAsBlob = async (videoSrc: string): Promise<string> => {
-  /* ... same ... */
-  if (preloadedVideoBlobs.has(videoSrc))
-    return preloadedVideoBlobs.get(videoSrc)!;
-  if (pendingPreloads.has(videoSrc)) return pendingPreloads.get(videoSrc)!;
-  const promise = fetch(videoSrc)
-    .then((response) =>
-      response.ok
-        ? response.blob()
-        : Promise.reject(new Error(`Fetch failed: ${response.statusText}`))
-    )
-    .then((blob) => {
-      const blobUrl = URL.createObjectURL(blob);
-      if (blobUrlEvictionQueue.length >= MAX_CONCURRENT_PRELOADS) {
-        const oldest = blobUrlEvictionQueue.shift();
-        if (oldest) {
-          URL.revokeObjectURL(preloadedVideoBlobs.get(oldest)!);
-          preloadedVideoBlobs.delete(oldest);
-        }
-      }
-      preloadedVideoBlobs.set(videoSrc, blobUrl);
-      blobUrlEvictionQueue.push(videoSrc);
-      return blobUrl;
-    })
-    .catch((error) => {
-      console.error(`Preload error ${videoSrc}:`, error);
-      return videoSrc;
-    })
-    .finally(() => {
-      pendingPreloads.delete(videoSrc);
-    });
-  pendingPreloads.set(videoSrc, promise);
-  return promise;
-};
 const formatTime = (timeInSeconds: number): string => {
   /* ... same ... */
   if (isNaN(timeInSeconds) || timeInSeconds === Infinity || timeInSeconds < 0)
@@ -96,167 +51,90 @@ const formatTime = (timeInSeconds: number): string => {
 const TVApp: React.FC = () => {
   const [currentChannelIndex, setCurrentChannelIndex] = useState(0);
   const [currentVideoIndex, setCurrentVideoIndex] = useState(0);
-  const [isFading, setIsFading] = useState(false);
   const [activeKey, setActiveKey] = useState<string | null>(null);
-  const [videoSrcToPlay, setVideoSrcToPlay] = useState<string>("");
+  // Set shortly after currentVideo, so quick zapping doesn't load every video
+  const [mountedVideo, setMountedVideo] = useState<Video | null>(null);
   const [showPlaceholder, setShowPlaceholder] = useState(true);
+  const [hasError, setHasError] = useState(false);
+  const [playerTitle, setPlayerTitle] = useState("");
   const [isMuted, setIsMuted] = useState(true);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
+  // Position under the pointer while dragging the progress bar
+  const [dragTime, setDragTime] = useState<number | null>(null);
 
   // New state for play/pause and fullscreen
   const [isPlaying, setIsPlaying] = useState(true); // Assume autoplay initially
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showControlsOverlay, setShowControlsOverlay] = useState(false);
 
-  const videoRef = useRef<HTMLVideoElement>(null);
+  const playerRef = useRef<PlayerHandle>(null);
   const videoAreaRef = useRef<HTMLDivElement>(null); // For fullscreen target
-  const transitionTimeoutRef = useRef<ReturnType<typeof setTimeout>>(null);
   const overlayTimeoutRef = useRef<ReturnType<typeof setTimeout>>(null);
 
   const currentChannel = channelsData[currentChannelIndex];
   const currentVideo = currentChannel?.videos[currentVideoIndex];
 
-  const getVideoSource = useCallback((originalSrc: string): string => {
-    return preloadedVideoBlobs.get(originalSrc) || originalSrc;
-  }, []);
-
-  // Effect for Preloading (same as before)
+  // Preload upcoming local videos (YouTube handles its own buffering)
   useEffect(() => {
-    /* ... same ... */
     if (!currentChannel) return;
-    const videosToPreload: string[] = [];
+    const videosToPreload: Video[] = [];
     for (let i = 0; i < PRELOAD_AHEAD_COUNT; i++) {
       const nextVideoIdx =
         (currentVideoIndex + 1 + i) % currentChannel.videos.length;
       if (currentChannel.videos[nextVideoIdx])
-        videosToPreload.push(currentChannel.videos[nextVideoIdx].src);
+        videosToPreload.push(currentChannel.videos[nextVideoIdx]);
     }
     const nextChannelIndex = (currentChannelIndex + 1) % channelsData.length;
     if (channelsData[nextChannelIndex]?.videos[0])
-      videosToPreload.push(channelsData[nextChannelIndex].videos[0].src);
+      videosToPreload.push(channelsData[nextChannelIndex].videos[0]);
     const prevChannelIndex =
       (currentChannelIndex - 1 + channelsData.length) % channelsData.length;
     if (channelsData[prevChannelIndex]?.videos[0])
-      videosToPreload.push(channelsData[prevChannelIndex].videos[0].src);
-    videosToPreload.forEach((src) => {
-      if (!preloadedVideoBlobs.has(src) && !pendingPreloads.has(src))
-        preloadVideoAsBlob(src).catch((e) =>
-          console.warn("Preload failed for", src, e)
-        );
+      videosToPreload.push(channelsData[prevChannelIndex].videos[0]);
+    videosToPreload.forEach((video) => {
+      if (video.source === "local") preloadVideoAsBlob(video.src);
     });
   }, [currentChannelIndex, currentVideoIndex, currentChannel]);
 
-  // Effect for video source changes and transitions
+  // Reset the UI and mount the new player when the video changes
   useEffect(() => {
-    if (!currentVideo) {
-      setShowPlaceholder(true);
-      if (videoRef.current) videoRef.current.src = "";
-      setCurrentTime(0);
-      setDuration(0);
-      setIsPlaying(false); // Ensure playing state is false
-      return;
-    }
-    if (transitionTimeoutRef.current)
-      clearTimeout(transitionTimeoutRef.current);
-    setIsFading(true);
     setShowPlaceholder(true);
+    setHasError(false);
+    setPlayerTitle("");
     setCurrentTime(0);
     setDuration(0);
-    // setIsPlaying(true); // Autoplay will handle this via onPlay event
-
-    transitionTimeoutRef.current = setTimeout(() => {
-      const src = getVideoSource(currentVideo.src);
-      setVideoSrcToPlay(src);
-      setIsFading(false);
-    }, FADE_DURATION_MS);
-    return () => {
-      if (transitionTimeoutRef.current)
-        clearTimeout(transitionTimeoutRef.current);
-    };
-  }, [currentVideo, getVideoSource]);
-
-  useEffect(() => {
-    if (videoRef.current && videoSrcToPlay) {
-      videoRef.current.src = videoSrcToPlay;
-      // videoRef.current.load(); // src assignment usually triggers load
-    }
-  }, [videoSrcToPlay]);
-
-  useEffect(() => {
-    if (videoRef.current) videoRef.current.muted = isMuted;
-  }, [isMuted, videoSrcToPlay]);
-
-  const handleVideoEnded = useCallback(() => {
-    setCurrentVideoIndex(
-      (prevIndex) => (prevIndex + 1) % (currentChannel?.videos.length || 1)
+    setDragTime(null);
+    const timeout = setTimeout(
+      () => setMountedVideo(currentVideo ?? null),
+      FADE_DURATION_MS
     );
-  }, [currentChannel]);
+    return () => clearTimeout(timeout);
+  }, [currentVideo]);
 
-  const handleLoadedData = () => {
-    if (videoRef.current) {
-      // Autoplay is on the video tag. This ensures it plays if previously paused by user.
-      // However, browser might block autoplay if not muted.
-      // `isPlaying` state will be updated by `onPlay` event.
-      if (videoRef.current.paused && !document.fullscreenElement) {
-        // Only try to force play if not in an interrupted state
-        videoRef.current
-          .play()
-          .catch((e) => console.warn("Play on load prevented:", e));
-      }
-      setShowPlaceholder(false);
-    }
+  const handleVideoEnded = () => {
+    if (currentChannel.videos.length === 1) playerRef.current?.restart();
+    else
+      setCurrentVideoIndex(
+        (prevIndex) => (prevIndex + 1) % currentChannel.videos.length
+      );
   };
 
-  const handleLoadedMetadata = () => {
-    if (videoRef.current) {
-      setDuration(videoRef.current.duration);
-      // If unmuted and was paused, try to play (browser might still block)
-      if (
-        !isMuted &&
-        videoRef.current.paused &&
-        videoRef.current.readyState >= 3
-      ) {
-        // readyState 3 is HAVE_FUTURE_DATA
-        videoRef.current
-          .play()
-          .catch((e) => console.warn("Play on metadata/unmute failed:", e));
-      }
-    }
+  const handleTime = (time: number, total: number) => {
+    setCurrentTime(time);
+    setDuration(total);
   };
 
-  const handleTimeUpdate = () => {
-    if (videoRef.current) {
-      setCurrentTime(videoRef.current.currentTime);
-      if (
-        duration !== videoRef.current.duration &&
-        !isNaN(videoRef.current.duration)
-      ) {
-        setDuration(videoRef.current.duration);
-      }
-    }
-  };
-
-  const handleError = (e: React.SyntheticEvent<HTMLVideoElement, Event>) => {
-    console.error("Video Error:", e);
+  const handleError = () => {
+    setHasError(true);
     setShowPlaceholder(true);
     setIsPlaying(false);
   };
 
-  // Video Play/Pause events to sync state
-  const handlePlay = () => setIsPlaying(true);
-  const handlePause = () => setIsPlaying(false);
-
   // Toggle Play/Pause
   const togglePlayPause = useCallback(() => {
-    if (!videoRef.current) return;
-    if (videoRef.current.paused || videoRef.current.ended) {
-      videoRef.current
-        .play()
-        .catch((e) => console.warn("Manual play failed:", e));
-    } else {
-      videoRef.current.pause();
-    }
+    if (!playerRef.current) return;
+    playerRef.current.togglePlay();
     // Briefly show overlay
     setShowControlsOverlay(true);
     if (overlayTimeoutRef.current) clearTimeout(overlayTimeoutRef.current);
@@ -267,24 +145,7 @@ const TVApp: React.FC = () => {
   }, []);
 
   // Toggle Mute
-  const toggleMute = () => {
-    setIsMuted((prevMuted) => {
-      const newMutedState = !prevMuted;
-      if (videoRef.current) {
-        videoRef.current.muted = newMutedState;
-        if (
-          !newMutedState &&
-          videoRef.current.paused &&
-          videoRef.current.readyState >= 3
-        ) {
-          videoRef.current
-            .play()
-            .catch((e) => console.warn("Manual play after unmute failed:", e));
-        }
-      }
-      return newMutedState;
-    });
-  };
+  const toggleMute = () => setIsMuted((prevMuted) => !prevMuted);
 
   // Fullscreen Logic
   const toggleFullscreen = useCallback(() => {
@@ -397,11 +258,40 @@ const TVApp: React.FC = () => {
     toggleFullscreen,
   ]);
 
-  const progressPercentage = duration > 0 ? (currentTime / duration) * 100 : 0;
+  // Seek: preview the position while dragging, move the video on release
+  const getPointerTime = (event: React.PointerEvent<HTMLDivElement>) => {
+    const { left, width } = event.currentTarget.getBoundingClientRect();
+    const ratio = (event.clientX - left) / width;
+    return Math.min(Math.max(ratio, 0), 1) * duration;
+  };
+
+  const handleSeekStart = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0 || showPlaceholder || !(duration > 0)) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setDragTime(getPointerTime(event));
+  };
+
+  const handleSeekMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (dragTime !== null) setDragTime(getPointerTime(event));
+  };
+
+  const handleSeekEnd = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (dragTime === null) return;
+    const time = getPointerTime(event);
+    playerRef.current?.seek(time);
+    setCurrentTime(time);
+    setDragTime(null);
+  };
+
+  const displayedTime = dragTime ?? currentTime;
+  const progressPercentage =
+    duration > 0 ? (displayedTime / duration) * 100 : 0;
 
   if (!currentChannel || !currentVideo) {
     return <div className='tv-app-loading'>Loading channels...</div>;
   }
+
+  const Player = players[currentVideo.source];
 
   return (
     <div className='tv-app' ref={videoAreaRef}>
@@ -420,25 +310,32 @@ const TVApp: React.FC = () => {
         }}
         onClick={togglePlayPause} // Click on video area toggles play/pause
       >
-        <div className={`video-container ${isFading ? "fading" : ""}`}>
+        <div className='video-container'>
           {showPlaceholder && (
-            <div className='video-placeholder'>Video Loading...</div>
+            <div className='video-placeholder'>
+              {hasError ? "Video unavailable" : "Video Loading..."}
+            </div>
           )}
-          <video
-            ref={videoRef}
-            key={currentVideo.id + videoSrcToPlay}
-            onEnded={handleVideoEnded}
-            onLoadedData={handleLoadedData}
-            onLoadedMetadata={handleLoadedMetadata}
-            onTimeUpdate={handleTimeUpdate}
-            onError={handleError}
-            onPlay={handlePlay} // Sync isPlaying state
-            onPause={handlePause} // Sync isPlaying state
-            autoPlay
-            playsInline
-            // Muted state is controlled via useEffect and videoRef.current.muted
-            style={{ opacity: showPlaceholder || isFading ? 0 : 1 }}
-          />
+          <div
+            className='player'
+            style={{ opacity: showPlaceholder ? 0 : 1 }}
+          >
+            {mountedVideo === currentVideo && (
+              <Player
+                key={currentVideo.id}
+                ref={playerRef}
+                src={currentVideo.src}
+                muted={isMuted}
+                onReady={() => setShowPlaceholder(false)}
+                onPlay={() => setIsPlaying(true)}
+                onPause={() => setIsPlaying(false)}
+                onEnded={handleVideoEnded}
+                onError={handleError}
+                onTime={handleTime}
+                onTitle={setPlayerTitle}
+              />
+            )}
+          </div>
           {!showPlaceholder && (showControlsOverlay || !isPlaying) && (
             <div className='video-overlay-controls'>
               {isPlaying ? <PauseIcon /> : <PlayIcon />}
@@ -447,20 +344,30 @@ const TVApp: React.FC = () => {
         </div>
       </div>
       <div className='video-playback-controls'>
-        <div className='progress-bar-container'>
-          <div
-            className='progress-bar'
-            style={{ width: `${progressPercentage}%` }}
-          />
+        <div
+          className='progress-seek-area'
+          onPointerDown={handleSeekStart}
+          onPointerMove={handleSeekMove}
+          onPointerUp={handleSeekEnd}
+          onPointerCancel={() => setDragTime(null)}
+        >
+          <div className='progress-bar-container'>
+            <div
+              className='progress-bar'
+              style={{ width: `${progressPercentage}%` }}
+            />
+          </div>
         </div>
         <span className='time-display'>
-          {formatTime(currentTime)} / {formatTime(duration)}
+          {formatTime(displayedTime)} / {formatTime(duration)}
         </span>
       </div>
       <div className='info-bar'>
         <div className='info-text'>
           <span className='channel-name'>Channel: {currentChannel.name}</span>
-          <span className='video-name'>Video: {currentVideo.filename}</span>
+          <span className='video-name'>
+            Video: {currentVideo.title ?? (playerTitle || currentVideo.src)}
+          </span>
         </div>
         <div className='action-buttons'>
           <button
