@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { channels as channelsData } from "./channels";
+import { ShortcutsDialog } from "./ShortcutsDialog";
 import { LocalPlayer } from "./players/LocalPlayer";
 import { YouTubePlayer } from "./players/YouTubePlayer";
 import { preloadVideoAsBlob } from "./players/preload";
@@ -65,9 +66,17 @@ const ControlsHiddenIcon = () => (
   </svg>
 );
 
+const KeyboardIcon = () => (
+  <svg viewBox='0 0 24 24' fill='currentColor'>
+    <path d='M20 5H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm-9 3h2v2h-2V8zm0 3h2v2h-2v-2zM8 8h2v2H8V8zm0 3h2v2H8v-2zm-1 2H5v-2h2v2zm0-3H5V8h2v2zm9 7H8v-2h8v2zm0-4h-2v-2h2v2zm0-3h-2V8h2v2zm3 3h-2v-2h2v2zm0-3h-2V8h2v2z' />
+  </svg>
+);
+
 const FADE_DURATION_MS = 300;
 const PRELOAD_AHEAD_COUNT = 2;
 const FULLSCREEN_IDLE_MS = 1000;
+const MESSAGE_MS = 1200;
+const SEEK_STEP_SECONDS = 10;
 const DEFAULT_ASPECT_RATIO = 16 / 9;
 
 const players = { local: LocalPlayer, youtube: YouTubePlayer };
@@ -95,6 +104,9 @@ const TVApp: React.FC = () => {
   const [playerTitle, setPlayerTitle] = useState("");
   const [aspectRatio, setAspectRatio] = useState(DEFAULT_ASPECT_RATIO);
   const [isMuted, setIsMuted] = useState(true);
+  const [areSubtitlesOn, setAreSubtitlesOn] = useState(false);
+  // Short feedback for the shortcuts without a visible effect
+  const [message, setMessage] = useState<{ text: string } | null>(null);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   // Position under the pointer while dragging the progress bar
@@ -108,6 +120,7 @@ const TVApp: React.FC = () => {
   const [showControlsOverlay, setShowControlsOverlay] = useState(false);
 
   const playerRef = useRef<PlayerHandle>(null);
+  const shortcutsRef = useRef<HTMLDialogElement>(null);
   const appRef = useRef<HTMLDivElement>(null); // For fullscreen target
   const overlayTimeoutRef = useRef<ReturnType<typeof setTimeout>>(null);
 
@@ -198,6 +211,49 @@ const TVApp: React.FC = () => {
     []
   );
 
+  useEffect(() => {
+    if (!message) return;
+    const timeout = setTimeout(() => setMessage(null), MESSAGE_MS);
+    return () => clearTimeout(timeout);
+  }, [message]);
+
+  const toggleSubtitles = useCallback(() => {
+    if (!playerRef.current?.hasSubtitles()) {
+      setMessage({ text: "No subtitles available" });
+      return;
+    }
+    setAreSubtitlesOn(!areSubtitlesOn);
+    setMessage({ text: `Subtitles ${areSubtitlesOn ? "off" : "on"}` });
+  }, [areSubtitlesOn]);
+
+  const changeSpeed = useCallback((step: 1 | -1) => {
+    if (playerRef.current)
+      setMessage({ text: `Speed ${playerRef.current.changeSpeed(step)}×` });
+  }, []);
+
+  const seekTo = useCallback(
+    (time: number) => {
+      if (!playerRef.current || !(duration > 0)) return;
+      const target = Math.min(Math.max(time, 0), duration);
+      playerRef.current.seek(target);
+      setCurrentTime(target);
+    },
+    [duration]
+  );
+
+  const seekBy = useCallback(
+    (seconds: number) => {
+      if (playerRef.current) seekTo(playerRef.current.getCurrentTime() + seconds);
+    },
+    [seekTo]
+  );
+
+  const toggleShortcuts = useCallback(() => {
+    const dialog = shortcutsRef.current;
+    if (dialog?.open) dialog.close();
+    else dialog?.showModal();
+  }, []);
+
   // Channel and video navigation, wrapping around at both ends
   const selectChannel = useCallback((index: number) => {
     setCurrentChannelIndex((index + channelsData.length) % channelsData.length);
@@ -255,8 +311,12 @@ const TVApp: React.FC = () => {
     const scheduleIdle = () => {
       clearTimeout(timer);
       timer = setTimeout(() => {
-        // Don't hide the channel list while it's open
-        if (document.activeElement?.tagName === "SELECT") return scheduleIdle();
+        // Don't hide anything while the channel list or the shortcuts are open
+        if (
+          document.activeElement?.tagName === "SELECT" ||
+          shortcutsRef.current?.open
+        )
+          return scheduleIdle();
         idle = true;
         setIsIdle(true);
       }, FULLSCREEN_IDLE_MS);
@@ -310,32 +370,53 @@ const TVApp: React.FC = () => {
       const tag = (event.target as HTMLElement).tagName;
       if (["INPUT", "SELECT", "TEXTAREA"].includes(tag)) return;
 
-      switch (event.key) {
-        case "ArrowUp":
+      // Leave browser shortcuts such as Cmd+C and Ctrl+F alone
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+
+      const key = event.key.toLowerCase();
+      if (key === "?") {
+        if (!event.repeat) toggleShortcuts();
+        return;
+      }
+      if (shortcutsRef.current?.open) return;
+      // Holding a key down only makes sense for moving around
+      if (event.repeat && !key.startsWith("arrow") && !"jl".includes(key))
+        return;
+      if (/^[0-9]$/.test(key)) return seekTo((duration * Number(key)) / 10);
+
+      switch (key) {
+        case "arrowup":
           stepChannel(-1);
           break;
-        case "ArrowDown":
+        case "arrowdown":
           stepChannel(1);
           break;
-        case "ArrowLeft":
+        case "arrowleft":
           stepVideo(-1);
           break;
-        case "ArrowRight":
+        case "arrowright":
           stepVideo(1);
           break;
         case " ":
           if (tag === "BUTTON") return; // Space presses the focused button
           event.preventDefault(); // Prevent page scroll
-          togglePlayPause();
-          return;
+          return togglePlayPause();
+        case "k":
+          return togglePlayPause();
+        case "j":
+          return seekBy(-SEEK_STEP_SECONDS);
+        case "l":
+          return seekBy(SEEK_STEP_SECONDS);
+        case "<":
+          return changeSpeed(-1);
+        case ">":
+          return changeSpeed(1);
+        case "c":
+          return toggleSubtitles();
         case "f":
-        case "F":
-          toggleFullscreen();
-          return;
+          return toggleFullscreen();
         case "m":
-        case "M":
-          toggleMute();
-          return;
+          return toggleMute();
         default:
           return;
       }
@@ -354,7 +435,19 @@ const TVApp: React.FC = () => {
       window.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("keyup", handleKeyUp);
     };
-  }, [stepChannel, stepVideo, togglePlayPause, toggleFullscreen, toggleMute]);
+  }, [
+    changeSpeed,
+    duration,
+    seekBy,
+    seekTo,
+    stepChannel,
+    stepVideo,
+    toggleFullscreen,
+    toggleMute,
+    togglePlayPause,
+    toggleShortcuts,
+    toggleSubtitles,
+  ]);
 
   // Seek: preview the position while dragging, move the video on release
   const getPointerTime = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -376,8 +469,7 @@ const TVApp: React.FC = () => {
   const handleSeekEnd = (event: React.PointerEvent<HTMLDivElement>) => {
     if (dragTime === null) return;
     const time = getPointerTime(event);
-    playerRef.current?.seek(time);
-    setCurrentTime(time);
+    seekTo(time);
     setDragTime(null);
   };
 
@@ -450,6 +542,15 @@ const TVApp: React.FC = () => {
         >
           <ChevronIcon rotate={180} />
         </button>
+        <button
+          type='button'
+          className={`${buttonClass()} shortcuts-button`}
+          onClick={toggleShortcuts}
+          aria-label='Keyboard shortcuts'
+          title='Keyboard shortcuts (?)'
+        >
+          <KeyboardIcon />
+        </button>
       </div>
       <div className='video-stage'>
       <div
@@ -482,6 +583,7 @@ const TVApp: React.FC = () => {
                 ref={playerRef}
                 src={currentVideo.src}
                 muted={isMuted}
+                subtitles={areSubtitlesOn}
                 onReady={() => setShowPlaceholder(false)}
                 onPlay={() => setIsPlaying(true)}
                 onPause={() => setIsPlaying(false)}
@@ -499,6 +601,9 @@ const TVApp: React.FC = () => {
               {isPlaying ? <PauseIcon /> : <PlayIcon />}
             </div>
           )}
+          <div className='message' role='status'>
+            {message && <span>{message.text}</span>}
+          </div>
         </div>
       </div>
       </div>
@@ -569,6 +674,7 @@ const TVApp: React.FC = () => {
           </button>
         )}
       </div>
+      <ShortcutsDialog ref={shortcutsRef} />
     </div>
   );
 };

@@ -1,6 +1,10 @@
 // Loader and minimal types for the YouTube IFrame Player API
 // https://developers.google.com/youtube/iframe_api_reference
 
+export interface YTSubtitles {
+  languageCode?: string;
+}
+
 export interface YTPlayer {
   playVideo(): void;
   pauseVideo(): void;
@@ -10,6 +14,15 @@ export interface YTPlayer {
   getPlayerState(): number;
   getCurrentTime(): number;
   getDuration(): number;
+  getPlaybackRate(): number;
+  setPlaybackRate(rate: number): void;
+  // Undocumented for subtitles: "track" is the current or default one
+  getOption(module: "captions", option: "track"): YTSubtitles | undefined;
+  setOption(
+    module: "captions",
+    option: "track",
+    value: YTSubtitles | Record<string, never>
+  ): void;
   destroy(): void;
 }
 
@@ -26,6 +39,7 @@ interface YTApi {
         onStateChange: (event: { data: number }) => void;
         onError: (event: { data: number }) => void;
         onAutoplayBlocked: () => void;
+        onApiChange: () => void; // The subtitles are available
       };
     }
   ) => YTPlayer;

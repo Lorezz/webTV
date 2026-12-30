@@ -1,10 +1,11 @@
 import { useEffect, useImperativeHandle, useRef, useState } from "react";
-import type { PlayerProps } from "./types";
+import { nextSpeed, type PlayerProps } from "./types";
 import {
   fetchYouTubeInfo,
   loadYouTubeApi,
   YT_STATE,
   type YTPlayer,
+  type YTSubtitles,
 } from "./youtubeApi";
 
 const TIME_POLL_MS = 250;
@@ -12,11 +13,12 @@ const SEEK_SETTLE_MS = 2000;
 const FALLBACK_ASPECT_RATIO = 16 / 9;
 
 export function YouTubePlayer(props: PlayerProps) {
-  const { ref, src, muted } = props;
+  const { ref, src, muted, subtitles } = props;
   const containerRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<YTPlayer | null>(null); // Set only once ready
   const propsRef = useRef(props);
   const pendingSeekRef = useRef<{ time: number; expires: number } | null>(null);
+  const subtitlesRef = useRef<YTSubtitles | null>(null);
   // When even muted autoplay is blocked, only a tap inside YouTube can start it
   const [needsTap, setNeedsTap] = useState(false);
 
@@ -39,6 +41,22 @@ export function YouTubePlayer(props: PlayerProps) {
         return;
       pendingSeekRef.current = null;
       propsRef.current.onTime(time, playerRef.current.getDuration() || 0);
+    };
+
+    // YouTube doesn't tell if subtitles are showing (it turns them on by itself
+    // for muted videos), so the state is always set explicitly
+    subtitlesRef.current = null;
+    const applySubtitles = () => {
+      if (cancelled || !player) return;
+      const track = player.getOption("captions", "track");
+      if (!subtitlesRef.current && track?.languageCode)
+        subtitlesRef.current = track;
+      if (subtitlesRef.current)
+        player.setOption(
+          "captions",
+          "track",
+          propsRef.current.subtitles ? subtitlesRef.current : {}
+        );
     };
 
     loadYouTubeApi()
@@ -80,6 +98,7 @@ export function YouTubePlayer(props: PlayerProps) {
               if (data === YT_STATE.PAUSED) propsRef.current.onPause();
               if (data === YT_STATE.ENDED) propsRef.current.onEnded();
             },
+            onApiChange: applySubtitles,
             onAutoplayBlocked: () => {
               if (cancelled || !player) return;
               if (!propsRef.current.muted) {
@@ -136,6 +155,15 @@ export function YouTubePlayer(props: PlayerProps) {
     else playerRef.current?.unMute();
   }, [muted]);
 
+  useEffect(() => {
+    if (subtitlesRef.current)
+      playerRef.current?.setOption(
+        "captions",
+        "track",
+        subtitles ? subtitlesRef.current : {}
+      );
+  }, [subtitles, muted]);
+
   useImperativeHandle(ref, () => ({
     togglePlay: () => {
       const player = playerRef.current;
@@ -156,6 +184,16 @@ export function YouTubePlayer(props: PlayerProps) {
       };
       playerRef.current?.seekTo(seconds, true);
     },
+    getCurrentTime: () =>
+      pendingSeekRef.current?.time ?? playerRef.current?.getCurrentTime() ?? 0,
+    changeSpeed: (step) => {
+      const player = playerRef.current;
+      if (!player) return 1;
+      const speed = nextSpeed(player.getPlaybackRate(), step);
+      player.setPlaybackRate(speed);
+      return speed;
+    },
+    hasSubtitles: () => subtitlesRef.current !== null,
   }));
 
   return (

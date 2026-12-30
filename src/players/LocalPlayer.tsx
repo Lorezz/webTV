@@ -1,6 +1,6 @@
 import { useImperativeHandle, useRef, useState } from "react";
 import { getVideoSource } from "./preload";
-import type { PlayerProps } from "./types";
+import { nextSpeed, type PlayerProps } from "./types";
 
 export function LocalPlayer({
   ref,
@@ -48,6 +48,14 @@ export function LocalPlayer({
     seek: (seconds) => {
       if (videoRef.current) videoRef.current.currentTime = seconds;
     },
+    getCurrentTime: () => videoRef.current?.currentTime ?? 0,
+    changeSpeed: (step) => {
+      const video = videoRef.current;
+      if (!video) return 1;
+      video.playbackRate = nextSpeed(video.playbackRate, step);
+      return video.playbackRate;
+    },
+    hasSubtitles: () => false,
   }));
 
   const reportTime = () => {

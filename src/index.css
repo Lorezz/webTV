@@ -153,6 +153,22 @@ body {
   filter: drop-shadow(0px 0px 5px rgba(0, 0, 0, 0.7));
 }
 
+.message {
+  position: absolute;
+  top: 20%;
+  left: 0;
+  right: 0;
+  text-align: center;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.message span {
+  padding: 8px 14px;
+  background-color: rgba(0, 0, 0, 0.75);
+  border-radius: 8px;
+}
+
 /* --- Bottom bar: seek bar between previous/next, then time and buttons --- */
 .bottom-bar {
   display: flex;
@@ -347,4 +363,76 @@ body {
 .idle,
 .idle * {
   cursor: none;
+}
+
+/* --- Keyboard shortcuts --- */
+.shortcuts-dialog {
+  box-sizing: border-box;
+  width: min(420px, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: 0;
+  color: #ffffff;
+  background-color: #1c1c1c;
+  border: 1px solid #555;
+  border-radius: 8px;
+}
+
+.shortcuts-dialog::backdrop {
+  background-color: rgba(0, 0, 0, 0.6);
+}
+
+.shortcuts-content {
+  padding: 1rem;
+}
+
+.shortcuts-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.shortcuts-header h2 {
+  margin: 0;
+  font-size: 1.1em;
+}
+
+.shortcuts-dialog dl {
+  margin: 0.5rem 0 0;
+}
+
+.shortcuts-dialog dl > div {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 6px 0;
+}
+
+.shortcuts-dialog dt {
+  flex: 0 0 110px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.shortcuts-dialog dd {
+  margin: 0;
+  color: #ddd;
+}
+
+.shortcuts-dialog kbd {
+  min-width: 16px;
+  padding: 4px 8px;
+  font: inherit;
+  font-size: 0.85em;
+  text-align: center;
+  background-color: #2a2a2a;
+  border: 1px solid #555;
+  border-radius: 4px;
+}
+
+/* Phones have no keyboard, and little room for the title */
+@media (pointer: coarse) {
+  .shortcuts-button {
+    display: none;
+  }
 }
