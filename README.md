@@ -52,3 +52,9 @@ export default tseslint.config({
   },
 })
 ```
+
+## License
+
+Copyright (C) 2025-2026 [Lorezz](https://lorezz.me)
+
+Web TV is free software, released under the [GNU Affero General Public License v3.0](LICENSE).
