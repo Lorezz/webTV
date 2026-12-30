@@ -8,6 +8,7 @@ import {
 } from "./youtubeApi";
 
 const TIME_POLL_MS = 250;
+const SEEK_SETTLE_MS = 2000;
 const FALLBACK_ASPECT_RATIO = 16 / 9;
 
 export function YouTubePlayer(props: PlayerProps) {
@@ -15,6 +16,7 @@ export function YouTubePlayer(props: PlayerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<YTPlayer | null>(null); // Set only once ready
   const propsRef = useRef(props);
+  const pendingSeekRef = useRef<{ time: number; expires: number } | null>(null);
   // When even muted autoplay is blocked, only a tap inside YouTube can start it
   const [needsTap, setNeedsTap] = useState(false);
 
@@ -29,11 +31,14 @@ export function YouTubePlayer(props: PlayerProps) {
     let timer: ReturnType<typeof setInterval> | undefined;
 
     const reportTime = () => {
-      if (playerRef.current)
-        propsRef.current.onTime(
-          playerRef.current.getCurrentTime() || 0,
-          playerRef.current.getDuration() || 0
-        );
+      if (!playerRef.current) return;
+      const time = playerRef.current.getCurrentTime() || 0;
+      // Just after a seek YouTube still reports the old position: skip it
+      const seek = pendingSeekRef.current;
+      if (seek && Math.abs(time - seek.time) > 1 && Date.now() < seek.expires)
+        return;
+      pendingSeekRef.current = null;
+      propsRef.current.onTime(time, playerRef.current.getDuration() || 0);
     };
 
     loadYouTubeApi()
@@ -144,7 +149,13 @@ export function YouTubePlayer(props: PlayerProps) {
       playerRef.current?.seekTo(0, true);
       playerRef.current?.playVideo();
     },
-    seek: (seconds) => playerRef.current?.seekTo(seconds, true),
+    seek: (seconds) => {
+      pendingSeekRef.current = {
+        time: seconds,
+        expires: Date.now() + SEEK_SETTLE_MS,
+      };
+      playerRef.current?.seekTo(seconds, true);
+    },
   }));
 
   return (

@@ -422,7 +422,10 @@ const TVApp: React.FC = () => {
             <ChevronIcon rotate={-90} />
           </button>
           <div
-            className='progress-seek-area'
+            // Glide between time updates, but follow drags and resets at once
+            className={`progress-seek-area ${
+              dragTime === null && duration > 0 ? "gliding" : ""
+            }`}
             onPointerDown={handleSeekStart}
             onPointerMove={handleSeekMove}
             onPointerUp={handleSeekEnd}
@@ -431,12 +434,12 @@ const TVApp: React.FC = () => {
             <div className='progress-bar-container'>
               <div
                 className='progress-bar'
-                style={{ width: `${progressPercentage}%` }}
+                style={{ transform: `translateX(${progressPercentage - 100}%)` }}
               />
             </div>
             <div
               className='progress-thumb'
-              style={{ left: `${progressPercentage}%` }}
+              style={{ transform: `translateX(${progressPercentage}%)` }}
             />
           </div>
           <button

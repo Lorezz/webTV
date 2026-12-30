@@ -182,19 +182,29 @@ body {
   height: 100%;
   background-color: #ff0000;
   border-radius: 4px;
-  transition: width 0.1s linear;
 }
 
+/* As wide as the bar, so moving it by a percentage follows the bar's length */
 .progress-thumb {
   position: absolute;
-  top: 50%;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background-color: #ff0000;
-  transform: translate(-50%, -50%);
-  transition: left 0.1s linear;
+  inset: 0;
   pointer-events: none;
+}
+
+.progress-thumb::before {
+  content: '';
+  position: absolute;
+  top: calc(50% - 8px);
+  left: -8px;
+  width: 16px;
+  height: 16px;
+  background-color: #ff0000;
+}
+
+/* Players report the time about every 0.25s: a slightly longer glide joins the steps */
+.gliding .progress-bar,
+.gliding .progress-thumb {
+  transition: transform 0.3s linear;
 }
 
 .time-display {
