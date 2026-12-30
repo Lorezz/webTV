@@ -315,6 +315,8 @@ body {
 .icon-button:focus-visible,
 .logo-button:focus-visible,
 .dialog a:focus-visible,
+.config a:focus-visible,
+.config input:focus-visible,
 .text-button:focus-visible,
 .share-url:focus-visible,
 .channel-select:focus-visible {
@@ -552,6 +554,143 @@ body {
 
 .text-button:active {
   background-color: #555;
+}
+
+/* --- Channel editor (/config) --- */
+.config {
+  --touch-size: 44px;
+  /* The body doesn't scroll */
+  height: 100vh;
+  height: 100dvh;
+  overflow-y: auto;
+}
+
+.config-content {
+  box-sizing: border-box;
+  max-width: 800px;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+.config a {
+  color: #7fb0ff;
+}
+
+.config-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.config h1 {
+  margin: 0;
+  font-size: 1.3em;
+}
+
+.config-help {
+  color: #bbb;
+  font-size: 0.9em;
+  line-height: 1.5;
+}
+
+.config input {
+  box-sizing: border-box;
+  flex: 1;
+  min-width: 0;
+  height: var(--touch-size);
+  padding: 0 10px;
+  font: inherit;
+  /* Below 16px iOS zooms the page when the field is focused */
+  font-size: 16px;
+  color: #ffffff;
+  background-color: #000000;
+  border: 1px solid #555;
+  border-radius: 8px;
+}
+
+.config input[aria-invalid='true'] {
+  border-color: #ff6b6b;
+}
+
+.config .text-button {
+  flex: none;
+  padding: 0 1rem;
+}
+
+.config button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.config-channel {
+  margin: 0 0 1rem;
+  padding: 0.75rem;
+  background-color: #1c1c1c;
+  border: 1px solid #333;
+  border-radius: 8px;
+}
+
+.config-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.config-channel .config-name {
+  font-weight: 600;
+}
+
+.config-videos {
+  margin: 0.75rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.config-videos li {
+  margin-bottom: 6px;
+}
+
+.config-row .config-src {
+  flex: 2;
+}
+
+.config-error {
+  flex-basis: 100%;
+  margin: 0;
+  color: #ff8a8a;
+  font-size: 0.85em;
+}
+
+.config-footer {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 1rem;
+  padding: 0.75rem 0;
+  background-color: #000000;
+}
+
+.config-footer .primary {
+  background-color: #1f5fd0;
+  border-color: #2f7bff;
+}
+
+.config-status {
+  flex: 1 1 200px;
+  margin: 0;
+  color: #ccc;
+  font-size: 0.9em;
+}
+
+/* The link gets its own row, above the title and the buttons */
+@media (max-width: 600px) {
+  .config-row .config-src {
+    flex-basis: 100%;
+  }
 }
 
 /* Phones have no keyboard, and little room for the title */

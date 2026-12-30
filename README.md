@@ -53,6 +53,12 @@ export default tseslint.config({
 })
 ```
 
+## Channels
+
+The default channels are in [src/data.json](src/data.json). Open `/config` to add, edit or remove channels and videos: the changes are saved in the browser's `localStorage` and replace the defaults until you go back to them from the same page.
+
+When publishing the site, the server must answer `/config` with `index.html` (single-page app fallback).
+
 ## License
 
 Copyright (C) 2025-2026 [Lorezz](https://lorezz.me)

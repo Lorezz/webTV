@@ -23,6 +23,9 @@ export function AboutDialog({
       </div>
       <ul className='about-links'>
         <li>
+          <a href='/config'>Edit channels and videos</a>
+        </li>
+        <li>
           Source code:{" "}
           <a href={GITHUB_URL} target='_blank' rel='noopener'>
             github.com/Lorezz/webTV

@@ -172,7 +172,9 @@ const TVApp: React.FC = () => {
     if (channelsData[prevChannelIndex]?.videos[0])
       videosToPreload.push(channelsData[prevChannelIndex].videos[0]);
     videosToPreload.forEach((video) => {
-      if (video.source === "local") preloadVideoAsBlob(video.src);
+      // Only our own files: other sites can be slow, or refuse the download
+      if (video.source === "local" && video.src.startsWith("/"))
+        preloadVideoAsBlob(video.src);
     });
   }, [currentChannelIndex, currentVideoIndex, currentChannel]);
 

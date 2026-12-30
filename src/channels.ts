@@ -2,15 +2,15 @@ import rawChannels from "./data.json";
 
 export type VideoSource = "local" | "youtube";
 
-// --- Format of data.json ---
-interface VideoData {
+// --- Format of data.json, and of the custom channels in localStorage ---
+export interface VideoData {
   src: string; // local: path inside /public. youtube: video URL or 11-character id
   source?: VideoSource; // Overrides the channel source
   id?: string;
   title?: string;
   filename?: string;
 }
-interface ChannelData {
+export interface ChannelData {
   id: string;
   name: string;
   source?: VideoSource; // Source of all the videos in the channel. Default: "local"
@@ -53,6 +53,20 @@ function parseYouTubeId(src: string): string | null {
   return id && YOUTUBE_ID.test(id) ? id : null;
 }
 
+// Source of a link typed by the user, or null if it can't be played
+export function detectSource(src: string): VideoSource | null {
+  if (parseYouTubeId(src)) return "youtube";
+  if (src.startsWith("/")) return "local";
+  try {
+    const { protocol, hostname } = new URL(src);
+    // A YouTube page without a video, such as a channel or a playlist
+    if (/(^|\.)(youtube(-nocookie)?\.com|youtu\.be)$/.test(hostname)) return null;
+    return ["http:", "https:"].includes(protocol) ? "local" : null;
+  } catch {
+    return null;
+  }
+}
+
 function toVideo(
   video: VideoData,
   channel: ChannelData,
@@ -83,12 +97,57 @@ function toVideo(
   return null;
 }
 
-export const channels: Channel[] = (rawChannels as ChannelData[])
-  .map((channel) => ({
-    id: channel.id,
-    name: channel.name,
-    videos: channel.videos
-      .map((video, index) => toVideo(video, channel, index))
-      .filter((video) => video !== null),
-  }))
-  .filter((channel) => channel.videos.length > 0);
+const toChannels = (data: ChannelData[]): Channel[] =>
+  data
+    .map((channel) => ({
+      id: channel.id,
+      name: channel.name,
+      videos: channel.videos
+        .map((video, index) => toVideo(video, channel, index))
+        .filter((video) => video !== null),
+    }))
+    .filter((channel) => channel.videos.length > 0);
+
+// --- Custom channels, edited in /config and saved in this browser ---
+const STORAGE_KEY = "webtv-channels";
+
+export const defaultChannels = rawChannels as ChannelData[];
+
+const isChannelData = (value: unknown): value is ChannelData => {
+  const channel = value as ChannelData | null;
+  return (
+    typeof channel?.id === "string" &&
+    typeof channel.name === "string" &&
+    Array.isArray(channel.videos) &&
+    channel.videos.every((video) => typeof video?.src === "string")
+  );
+};
+
+// null if there are none, or if they can't be used
+export function loadCustomChannels(): ChannelData[] | null {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved === null) return null;
+    const data: unknown = JSON.parse(saved);
+    if (
+      Array.isArray(data) &&
+      data.every(isChannelData) &&
+      toChannels(data).length > 0
+    )
+      return data;
+    console.warn("Ignoring the custom channels: invalid or empty");
+  } catch (error) {
+    console.warn("Could not read the custom channels", error);
+  }
+  return null;
+}
+
+// These two throw if the browser blocks the storage or it is full
+export const saveCustomChannels = (data: ChannelData[]) =>
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+
+export const deleteCustomChannels = () => localStorage.removeItem(STORAGE_KEY);
+
+export const channels: Channel[] = toChannels(
+  loadCustomChannels() ?? defaultChannels
+);
