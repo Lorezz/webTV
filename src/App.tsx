@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { channels as channelsData } from "./channels";
+import { ShareDialog } from "./ShareDialog";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { LocalPlayer } from "./players/LocalPlayer";
 import { YouTubePlayer } from "./players/YouTubePlayer";
@@ -72,6 +73,12 @@ const KeyboardIcon = () => (
   </svg>
 );
 
+const ShareIcon = () => (
+  <svg viewBox='0 0 24 24' fill='currentColor'>
+    <path d='M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7a3.3 3.3 0 0 0 0-1.39l7.05-4.11A3 3 0 1 0 15 5c0 .24.04.47.09.7L8.04 9.81a3 3 0 1 0 0 4.38l7.12 4.16c-.05.21-.08.43-.08.65a2.92 2.92 0 1 0 2.92-2.92z' />
+  </svg>
+);
+
 const FADE_DURATION_MS = 300;
 const PRELOAD_AHEAD_COUNT = 2;
 const FULLSCREEN_IDLE_MS = 1000;
@@ -80,6 +87,11 @@ const SEEK_STEP_SECONDS = 10;
 const DEFAULT_ASPECT_RATIO = 16 / 9;
 
 const players = { local: LocalPlayer, youtube: YouTubePlayer };
+
+const getShareUrl = (video: Video): string =>
+  video.source === "youtube"
+    ? `https://www.youtube.com/watch?v=${video.src}`
+    : new URL(video.src, window.location.href).href;
 
 const formatTime = (timeInSeconds: number): string => {
   /* ... same ... */
@@ -121,6 +133,9 @@ const TVApp: React.FC = () => {
 
   const playerRef = useRef<PlayerHandle>(null);
   const shortcutsRef = useRef<HTMLDialogElement>(null);
+  const shareRef = useRef<HTMLDialogElement>(null);
+  // Set on opening, so it doesn't change if the next video starts meanwhile
+  const [shared, setShared] = useState({ title: "", url: "" });
   const appRef = useRef<HTMLDivElement>(null); // For fullscreen target
   const overlayTimeoutRef = useRef<ReturnType<typeof setTimeout>>(null);
 
@@ -251,7 +266,7 @@ const TVApp: React.FC = () => {
   const toggleShortcuts = useCallback(() => {
     const dialog = shortcutsRef.current;
     if (dialog?.open) dialog.close();
-    else dialog?.showModal();
+    else if (!shareRef.current?.open) dialog?.showModal();
   }, []);
 
   // Channel and video navigation, wrapping around at both ends
@@ -311,10 +326,11 @@ const TVApp: React.FC = () => {
     const scheduleIdle = () => {
       clearTimeout(timer);
       timer = setTimeout(() => {
-        // Don't hide anything while the channel list or the shortcuts are open
+        // Don't hide anything while the channel list or a dialog is open
         if (
           document.activeElement?.tagName === "SELECT" ||
-          shortcutsRef.current?.open
+          shortcutsRef.current?.open ||
+          shareRef.current?.open
         )
           return scheduleIdle();
         idle = true;
@@ -378,7 +394,7 @@ const TVApp: React.FC = () => {
         if (!event.repeat) toggleShortcuts();
         return;
       }
-      if (shortcutsRef.current?.open) return;
+      if (shortcutsRef.current?.open || shareRef.current?.open) return;
       // Holding a key down only makes sense for moving around
       if (event.repeat && !key.startsWith("arrow") && !"jl".includes(key))
         return;
@@ -654,6 +670,18 @@ const TVApp: React.FC = () => {
         </span>
         <button
           type='button'
+          className={buttonClass()}
+          onClick={() => {
+            setShared({ title: videoTitle, url: getShareUrl(currentVideo) });
+            shareRef.current?.showModal();
+          }}
+          aria-label='Share'
+          title='Share'
+        >
+          <ShareIcon />
+        </button>
+        <button
+          type='button'
           className={`${buttonClass()} mute-button`}
           onClick={toggleMute}
           aria-label={isMuted ? "Unmute" : "Mute"}
@@ -675,6 +703,7 @@ const TVApp: React.FC = () => {
         )}
       </div>
       <ShortcutsDialog ref={shortcutsRef} />
+      <ShareDialog ref={shareRef} {...shared} />
     </div>
   );
 };

@@ -268,6 +268,7 @@ body {
 /* Only with a real pointer: on touch screens hover would stick after a tap */
 @media (hover: hover) {
   .icon-button:hover,
+  .text-button:hover,
   .channel-select:hover {
     background-color: #444;
   }
@@ -280,6 +281,8 @@ body {
 }
 
 .icon-button:focus-visible,
+.text-button:focus-visible,
+.share-url:focus-visible,
 .channel-select:focus-visible {
   outline: 2px solid #f0ad4e;
   outline-offset: 1px;
@@ -365,8 +368,8 @@ body {
   cursor: none;
 }
 
-/* --- Keyboard shortcuts --- */
-.shortcuts-dialog {
+/* --- Dialogs --- */
+.dialog {
   box-sizing: border-box;
   width: min(420px, calc(100vw - 2rem));
   max-height: calc(100dvh - 2rem);
@@ -377,49 +380,49 @@ body {
   border-radius: 8px;
 }
 
-.shortcuts-dialog::backdrop {
+.dialog::backdrop {
   background-color: rgba(0, 0, 0, 0.6);
 }
 
-.shortcuts-content {
+.dialog-content {
   padding: 1rem;
 }
 
-.shortcuts-header {
+.dialog-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
 
-.shortcuts-header h2 {
+.dialog-header h2 {
   margin: 0;
   font-size: 1.1em;
 }
 
-.shortcuts-dialog dl {
+.shortcuts {
   margin: 0.5rem 0 0;
 }
 
-.shortcuts-dialog dl > div {
+.shortcuts > div {
   display: flex;
   align-items: center;
   gap: 1rem;
   padding: 6px 0;
 }
 
-.shortcuts-dialog dt {
+.shortcuts dt {
   flex: 0 0 110px;
   display: flex;
   align-items: center;
   gap: 6px;
 }
 
-.shortcuts-dialog dd {
+.shortcuts dd {
   margin: 0;
   color: #ddd;
 }
 
-.shortcuts-dialog kbd {
+.shortcuts kbd {
   min-width: 16px;
   padding: 4px 8px;
   font: inherit;
@@ -428,6 +431,47 @@ body {
   background-color: #2a2a2a;
   border: 1px solid #555;
   border-radius: 4px;
+}
+
+.share-title {
+  margin: 0.5rem 0;
+  color: #ddd;
+  overflow-wrap: anywhere;
+}
+
+.share-url {
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--touch-size);
+  padding: 0 10px;
+  font: inherit;
+  /* Below 16px iOS zooms the page when the field is focused */
+  font-size: 16px;
+  color: #ffffff;
+  background-color: #000000;
+  border: 1px solid #555;
+  border-radius: 8px;
+}
+
+.share-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 0.75rem;
+}
+
+.text-button {
+  flex: 1;
+  height: var(--touch-size);
+  font: inherit;
+  color: #ffffff;
+  background-color: #2a2a2a;
+  border: 1px solid #555;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.text-button:active {
+  background-color: #555;
 }
 
 /* Phones have no keyboard, and little room for the title */
