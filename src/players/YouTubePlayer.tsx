@@ -1,14 +1,22 @@
-import { useEffect, useImperativeHandle, useRef } from "react";
+import { useEffect, useImperativeHandle, useRef, useState } from "react";
 import type { PlayerProps } from "./types";
-import { loadYouTubeApi, YT_STATE, type YTPlayer } from "./youtubeApi";
+import {
+  fetchYouTubeInfo,
+  loadYouTubeApi,
+  YT_STATE,
+  type YTPlayer,
+} from "./youtubeApi";
 
 const TIME_POLL_MS = 250;
+const FALLBACK_ASPECT_RATIO = 16 / 9;
 
 export function YouTubePlayer(props: PlayerProps) {
   const { ref, src, muted } = props;
   const containerRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<YTPlayer | null>(null); // Set only once ready
   const propsRef = useRef(props);
+  // When even muted autoplay is blocked, only a tap inside YouTube can start it
+  const [needsTap, setNeedsTap] = useState(false);
 
   // Lets the player events reach the latest callbacks without recreating it
   useEffect(() => {
@@ -55,16 +63,28 @@ export function YouTubePlayer(props: PlayerProps) {
               playerRef.current = player;
               if (propsRef.current.muted) player.mute();
               else player.unMute();
-              const title = player.getVideoData?.().title;
-              if (title) propsRef.current.onTitle(title);
               timer = setInterval(reportTime, TIME_POLL_MS);
               propsRef.current.onReady();
             },
             onStateChange: ({ data }) => {
               if (cancelled) return;
-              if (data === YT_STATE.PLAYING) propsRef.current.onPlay();
+              if (data === YT_STATE.PLAYING) {
+                setNeedsTap(false);
+                propsRef.current.onPlay();
+              }
               if (data === YT_STATE.PAUSED) propsRef.current.onPause();
               if (data === YT_STATE.ENDED) propsRef.current.onEnded();
+            },
+            onAutoplayBlocked: () => {
+              if (cancelled || !player) return;
+              if (!propsRef.current.muted) {
+                player.mute();
+                propsRef.current.onForcedMute();
+                player.playVideo();
+              } else {
+                setNeedsTap(true);
+                propsRef.current.onPause();
+              }
             },
             onError: ({ data }) => {
               if (cancelled) return;
@@ -89,6 +109,24 @@ export function YouTubePlayer(props: PlayerProps) {
   }, [src]);
 
   useEffect(() => {
+    const controller = new AbortController();
+    fetchYouTubeInfo(src, controller.signal)
+      .then(({ title, width, height }) => {
+        if (controller.signal.aborted) return;
+        if (title) propsRef.current.onTitle(title);
+        propsRef.current.onAspectRatio(
+          width > 0 && height > 0 ? width / height : FALLBACK_ASPECT_RATIO
+        );
+      })
+      .catch((error) => {
+        if (controller.signal.aborted) return;
+        console.warn(error); // The video can still play without its info
+        propsRef.current.onAspectRatio(FALLBACK_ASPECT_RATIO);
+      });
+    return () => controller.abort();
+  }, [src]);
+
+  useEffect(() => {
     if (muted) playerRef.current?.mute();
     else playerRef.current?.unMute();
   }, [muted]);
@@ -109,5 +147,10 @@ export function YouTubePlayer(props: PlayerProps) {
     seek: (seconds) => playerRef.current?.seekTo(seconds, true),
   }));
 
-  return <div ref={containerRef} className='youtube-player' />;
+  return (
+    <div
+      ref={containerRef}
+      className={`youtube-player ${needsTap ? "needs-tap" : ""}`}
+    />
+  );
 }

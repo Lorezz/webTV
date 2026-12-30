@@ -17,6 +17,8 @@ export interface PlayerProps {
   onPause: () => void;
   onEnded: () => void;
   onError: () => void;
+  onForcedMute: () => void; // The browser only allows muted playback
   onTime: (currentTime: number, duration: number) => void;
   onTitle: (title: string) => void;
+  onAspectRatio: (ratio: number) => void; // width / height
 }

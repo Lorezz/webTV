@@ -10,16 +10,16 @@ body {
 }
 
 .tv-app {
+  --fade-duration: 0.3s;
+  --touch-size: 44px;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
+  gap: 6px;
   height: 100vh;
-  width: 100vw;
+  height: 100dvh;
   box-sizing: border-box;
-  padding: 20px;
-  --fade-duration: 0.3s;
-  /* CSS variable for fade duration */
+  padding: 6px;
+  background-color: #000000;
 }
 
 .tv-app-loading {
@@ -30,16 +30,57 @@ body {
   font-size: 1.5em;
 }
 
+/* --- Top bar: channel selector and video title --- */
+.top-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.channel-select {
+  height: var(--touch-size);
+  min-width: 0;
+  max-width: 45vw;
+  padding: 0 10px;
+  font: inherit;
+  /* Below 16px iOS zooms the page when the select is focused */
+  font-size: 16px;
+  color: #ffffff;
+  background-color: #2a2a2a;
+  border: 1px solid #555;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.video-name {
+  flex: 1;
+  min-width: 0;
+  padding: 0 6px;
+  font-size: 0.9em;
+  color: #ddd;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* --- Video: the largest box with the video's ratio that fits the stage --- */
+.video-stage {
+  flex: 1;
+  min-height: 0;
+  container-type: size;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .video-area {
-  width: 80%;
-  max-width: 1280px;
-  aspect-ratio: 16 / 9;
-  position: relative;
+  width: min(100cqw, 100cqh * var(--ratio));
+  aspect-ratio: var(--ratio);
   background-color: #222222;
   border-radius: 8px;
-  box-shadow: 0 0 20px rgba(255, 255, 255, 0.1);
-  margin-bottom: 10px;
-  /* Space for progress bar */
+  cursor: pointer;
+  /* No double-tap zoom while playing and pausing */
+  touch-action: manipulation;
 }
 
 .video-container {
@@ -72,384 +113,152 @@ body {
   pointer-events: none;
 }
 
-/* .video-container.fading video { NO LONGER NEEDED if style opacity is directly managed */
-/* opacity: 0; */
-/* } */
+.youtube-player.needs-tap {
+  pointer-events: auto;
+}
 
-
-.video-placeholder {
+.video-placeholder,
+.video-overlay-controls {
   position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background-color: #333333;
+  inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.2em;
-  z-index: 1;
-  border-radius: inherit;
-  transition: opacity var(--fade-duration) ease-in-out;
 }
 
-/* New styles for playback controls */
-.video-playback-controls {
-  width: 80%;
-  max-width: 1280px;
+.video-placeholder {
+  background-color: #333333;
+  font-size: 1.2em;
+  z-index: 1;
+}
+
+.video-overlay-controls {
+  background-color: rgba(0, 0, 0, 0.3);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.video-overlay-controls svg {
+  filter: drop-shadow(0px 0px 5px rgba(0, 0, 0, 0.7));
+}
+
+/* --- Bottom bar: seek bar between previous/next, then time and buttons --- */
+.bottom-bar {
   display: flex;
   align-items: center;
-  margin-bottom: 10px;
-  /* Space before info bar */
-  height: 20px;
-  /* Fixed height for alignment */
+  gap: 6px;
+}
+
+.seek-row {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
 /* Taller than the visible bar, so it is easy to grab */
 .progress-seek-area {
-  flex-grow: 1;
-  margin-right: 10px;
-  padding: 6px 0;
+  flex: 1;
+  position: relative;
+  height: var(--touch-size);
+  display: flex;
+  align-items: center;
   cursor: pointer;
   touch-action: none;
   user-select: none;
+  -webkit-user-select: none;
 }
 
 .progress-bar-container {
+  flex: 1;
   height: 8px;
   background-color: #444;
-  /* Darker background for the track */
   border-radius: 4px;
   overflow: hidden;
-  /* To round the inner bar */
 }
 
 .progress-bar {
   height: 100%;
   background-color: #ff0000;
-  /* Red progress */
   border-radius: 4px;
   transition: width 0.1s linear;
-  /* Smooth width transition for progress */
+}
+
+.progress-thumb {
+  position: absolute;
+  top: 50%;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background-color: #ff0000;
+  transform: translate(-50%, -50%);
+  transition: left 0.1s linear;
+  pointer-events: none;
 }
 
 .time-display {
+  padding: 0 6px;
   font-size: 0.8em;
+  font-variant-numeric: tabular-nums;
   color: #ccc;
-  min-width: 90px;
-  /* "00:00 / 00:00" */
-  text-align: right;
-}
-
-
-.info-bar {
-  width: 80%;
-  max-width: 1280px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  /* Vertically align items */
-  padding: 8px 10px;
-  /* Adjusted padding */
-  margin-top: 0;
-  /* Removed top margin as playback-controls has bottom margin */
-  font-size: 0.9em;
-  background-color: rgba(20, 20, 20, 0.7);
-  border-radius: 4px;
-}
-
-.info-text {
-  display: flex;
-  flex-direction: column;
-  /* Stack channel and video name */
-  overflow: hidden;
-  flex-grow: 1;
-}
-
-.channel-name,
-.video-name {
-  text-overflow: ellipsis;
-  overflow: hidden;
   white-space: nowrap;
 }
 
-.channel-name {
-  font-weight: bold;
-  font-size: 1em;
-  /* Slightly larger */
-}
-
-.video-name {
-  font-size: 0.85em;
-  color: #ddd;
-}
-
-.mute-button {
-  background-color: #333;
-  color: white;
-  border: 1px solid #555;
-  padding: 6px 12px;
-  border-radius: 4px;
-  cursor: pointer;
-  font-size: 0.85em;
-  margin-left: 15px;
-  /* Space from info text */
-  transition: background-color 0.2s;
-}
-
-.mute-button:hover {
-  background-color: #444;
-}
-
-.mute-button:active {
-  background-color: #555;
-}
-
-
-.controls-display {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  margin-top: 20px;
-  user-select: none;
-}
-
-.key-indicator {
-  background-color: #2a2a2a;
-  border: 2px solid #555;
-  color: #ccc;
-  padding: 8px 12px;
-  margin: 4px;
-  border-radius: 4px;
-  min-width: 20px;
-  text-align: center;
-  font-size: 1.2em;
-  transition: border-color 0.1s ease-in-out, background-color 0.1s ease-in-out;
-}
-
-.key-indicator.active {
-  border-color: #f0ad4e;
-  background-color: #444;
-}
-
-.key-group-middle {
-  display: flex;
-}
-
-
-
-.video-area {
-  width: 80%;
-  max-width: 1280px;
-  aspect-ratio: 16 / 9;
-  position: relative;
-  background-color: #222222;
-  border-radius: 8px;
-  box-shadow: 0 0 20px rgba(255, 255, 255, 0.1);
-  margin-bottom: 10px;
-  cursor: pointer;
-  /* Indicate clickable area for play/pause */
-}
-
-.video-container {
-  /* ... same ... */
-}
-
-.video-container video {
-  /* ... same ... */
-}
-
-.video-placeholder {
-  /* ... same ... */
-}
-
-/* New: Video Overlay for Play/Pause Icon */
-.video-overlay-controls {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
+.icon-button {
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: rgba(0, 0, 0, 0.3);
-  /* Semi-transparent background */
-  opacity: 0;
-  transition: opacity 0.2s ease-in-out;
-  pointer-events: none;
-  /* Don't interfere with clicks on video area unless needed */
-  z-index: 2;
-  border-radius: inherit;
-}
-
-/* Show overlay when parent .video-area is hovered OR when !isPlaying (paused) */
-.video-area:hover .video-overlay-controls,
-.video-overlay-controls:has(svg)
-
-/* Simplified: if it has content (icon) */
-  {
-  opacity: 1;
-}
-
-/* If always showing when paused */
-.video-container:has(video:paused)~.video-overlay-controls {
-  /* This selector is a bit complex and support varies, better to use JS state like `showControlsOverlay || !isPlaying` */
-}
-
-/* The JS logic (showControlsOverlay || !isPlaying) combined with opacity on video-overlay-controls will handle visibility well */
-.video-overlay-controls svg {
-  filter: drop-shadow(0px 0px 5px rgba(0, 0, 0, 0.7));
-}
-
-
-.video-playback-controls {
-  /* ... same ... */
-}
-
-.progress-bar-container {
-  /* ... same ... */
-}
-
-.progress-bar {
-  /* ... same ... */
-}
-
-.time-display {
-  /* ... same ... */
-}
-
-.info-bar {
-  width: 80%;
-  max-width: 1280px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 8px 10px;
-  margin-top: 0;
-  font-size: 0.9em;
-  background-color: rgba(20, 20, 20, 0.7);
-  border-radius: 4px;
-}
-
-.info-text {
-  /* ... same ... */
-}
-
-.channel-name,
-.video-name {
-  /* ... same ... */
-}
-
-
-/* Styles for action buttons container and individual buttons */
-.action-buttons {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  /* Space between buttons */
-}
-
-.control-button {
-  background-color: #333;
-  color: white;
-  border: 1px solid #555;
-  padding: 6px 10px;
-  border-radius: 4px;
-  cursor: pointer;
-  font-size: 0.85em;
-  transition: background-color 0.2s, border-color 0.2s;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  /* Space between icon and text in button */
-}
-
-.control-button:hover {
-  background-color: #444;
-  border-color: #777;
-}
-
-.control-button:active {
-  background-color: #555;
-}
-
-.control-button svg {
-  width: 16px;
-  /* Adjust icon size in buttons */
-  height: 16px;
-}
-
-.button-text {
-  display: inline-block;
-  /* To ensure it flows with icon */
-}
-
-/* Specific for fullscreen button text visibility */
-.tv-app:fullscreen .fullscreen-button .button-text:not(:empty)::before {
-  /* content: 'Exit FS (F)'; */
-  /* Not needed, JS handles text */
-}
-
-.tv-app:not(:fullscreen) .fullscreen-button .button-text:not(:empty)::before {
-  /* content: 'Fullscreen (F)'; */
-  /* Not needed, JS handles text */
-}
-
-
-.controls-display {
-  /* ... same ... */
-}
-
-.key-indicator {
-  /* ... same ... */
-}
-
-.key-indicator.active {
-  /* ... same ... */
-}
-
-.key-group-middle {
-  /* ... same ... */
-}
-
-/* Optional: Style for text-based play/pause status */
-.play-pause-status-text {
-  margin-top: 10px;
-  font-size: 0.9em;
-  color: #aaa;
-}
-
-/* Fullscreen specific styles */
-.tv-app:fullscreen {
-  /* Optionally override some styles when in fullscreen */
+  width: var(--touch-size);
+  height: var(--touch-size);
   padding: 0;
-  /* Remove padding to use full screen */
+  color: #ffffff;
+  background-color: #2a2a2a;
+  border: 1px solid #555;
+  border-radius: 8px;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.1s, border-color 0.1s;
 }
 
-.tv-app:fullscreen .video-area {
-  width: 100%;
-  height: 100%;
-  max-width: none;
-  border-radius: 0;
-  margin-bottom: 0;
+.icon-button svg {
+  width: 24px;
+  height: 24px;
 }
 
-.tv-app:fullscreen .video-playback-controls,
-.tv-app:fullscreen .info-bar,
-.tv-app:fullscreen .controls-display {
-  /* You might want to hide these or style them differently in fullscreen */
-  /* For now, let's keep them, but position them carefully if needed */
-  /* Example: Position info-bar at bottom */
-  /* position: fixed; */
-  /* bottom: 0; */
-  /* left: 0; */
-  /* right: 0; */
-  /* z-index: 10; */
-  /* background-color: rgba(0,0,0,0.8); */
-  /* max-width: 100%; */
-  /* width: 100%; */
-  /* border-radius: 0; */
+/* Only with a real pointer: on touch screens hover would stick after a tap */
+@media (hover: hover) {
+  .icon-button:hover,
+  .channel-select:hover {
+    background-color: #444;
+  }
 }
 
-/* A simpler approach for now: let them be, they'll be part of the fullscreen element */
+.icon-button:active,
+.icon-button.active {
+  background-color: #555;
+  border-color: #f0ad4e;
+}
+
+.icon-button:focus-visible,
+.channel-select:focus-visible {
+  outline: 2px solid #f0ad4e;
+  outline-offset: 1px;
+}
+
+/* Narrow screens: the seek bar gets its own row */
+@media (max-width: 600px) {
+  .bottom-bar {
+    flex-wrap: wrap;
+  }
+
+  .seek-row {
+    flex-basis: 100%;
+  }
+
+  .time-display {
+    margin-right: auto;
+  }
+}

@@ -11,16 +11,30 @@ export function LocalPlayer({
   onPause,
   onEnded,
   onError,
+  onForcedMute,
   onTime,
+  onAspectRatio,
 }: PlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   // Chosen once: a preload finishing later must not reload the playing video
   const [resolvedSrc] = useState(() => getVideoSource(src));
 
-  const play = () =>
-    videoRef.current
-      ?.play()
-      .catch((e) => console.warn("Play prevented:", e));
+  const play = () => {
+    const video = videoRef.current;
+    video?.play().catch((error: DOMException) => {
+      // Other errors only mean that the play request was interrupted
+      if (error.name !== "NotAllowedError") return;
+      if (!video.muted) {
+        video.muted = true;
+        onForcedMute();
+        play();
+      } else {
+        // Not even muted (e.g. iPhone in low power mode): wait for a tap
+        onPause();
+        onReady();
+      }
+    });
+  };
 
   useImperativeHandle(ref, () => ({
     togglePlay: () => {
@@ -48,12 +62,14 @@ export function LocalPlayer({
       muted={muted}
       autoPlay
       playsInline
-      onLoadedMetadata={reportTime}
-      onTimeUpdate={reportTime}
-      onLoadedData={() => {
-        if (videoRef.current?.paused) play();
-        onReady();
+      onLoadedMetadata={(event) => {
+        const { videoWidth, videoHeight } = event.currentTarget;
+        if (videoWidth && videoHeight) onAspectRatio(videoWidth / videoHeight);
+        reportTime();
+        if (event.currentTarget.paused) play();
       }}
+      onTimeUpdate={reportTime}
+      onLoadedData={onReady}
       onPlay={onPlay}
       onPause={onPause}
       onEnded={onEnded}

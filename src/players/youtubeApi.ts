@@ -10,7 +10,6 @@ export interface YTPlayer {
   getPlayerState(): number;
   getCurrentTime(): number;
   getDuration(): number;
-  getVideoData?(): { title?: string }; // Undocumented
   destroy(): void;
 }
 
@@ -26,6 +25,7 @@ interface YTApi {
         onReady: () => void;
         onStateChange: (event: { data: number }) => void;
         onError: (event: { data: number }) => void;
+        onAutoplayBlocked: () => void;
       };
     }
   ) => YTPlayer;
@@ -43,6 +43,9 @@ export const YT_STATE = { ENDED: 0, PLAYING: 1, PAUSED: 2, BUFFERING: 3 };
 let apiPromise: Promise<YTApi> | null = null;
 
 export function loadYouTubeApi(): Promise<YTApi> {
+  // The ready callback fires only once per page, but this module can be
+  // evaluated again (hot reload): in that case the API is already there
+  if (window.YT?.Player) return Promise.resolve(window.YT);
   apiPromise ??= new Promise<YTApi>((resolve, reject) => {
     window.onYouTubeIframeAPIReady = () => resolve(window.YT!);
     const script = document.createElement("script");
@@ -55,4 +58,22 @@ export function loadYouTubeApi(): Promise<YTApi> {
     document.head.append(script);
   });
   return apiPromise;
+}
+
+// Title and size of a video, which the player API doesn't provide
+export async function fetchYouTubeInfo(
+  videoId: string,
+  signal: AbortSignal
+): Promise<{ title: string; width: number; height: number }> {
+  const params = new URLSearchParams({
+    format: "json",
+    maxwidth: "1920", // The default size is tiny, so its ratio is imprecise
+    maxheight: "1920",
+    url: `https://www.youtube.com/watch?v=${videoId}`,
+  });
+  const response = await fetch(`https://www.youtube.com/oembed?${params}`, {
+    signal,
+  });
+  if (!response.ok) throw new Error(`YouTube info: HTTP ${response.status}`);
+  return response.json();
 }
