@@ -53,8 +53,21 @@ const FullscreenExitIcon = () => (
   </svg>
 );
 
+const ControlsShownIcon = () => (
+  <svg viewBox='0 0 24 24' fill='currentColor'>
+    <path d='M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z' />
+  </svg>
+);
+
+const ControlsHiddenIcon = () => (
+  <svg viewBox='0 0 24 24' fill='currentColor'>
+    <path d='M12 7a5 5 0 0 1 4.64 6.83l2.92 2.92A11.8 11.8 0 0 0 23 12c-1.73-4.39-6-7.5-11-7.5-1.4 0-2.74.25-3.98.7l2.16 2.16C10.74 7.13 11.35 7 12 7zM2 4.27l2.74 2.74A11.8 11.8 0 0 0 1 12c1.73 4.39 6 7.5 11 7.5 1.55 0 3.03-.3 4.38-.84L19.73 22 21 20.73 3.27 3 2 4.27zM7.53 9.8l1.55 1.55a3 3 0 0 0 3.57 3.57l1.55 1.55A5 5 0 0 1 7.53 9.8z' />
+  </svg>
+);
+
 const FADE_DURATION_MS = 300;
 const PRELOAD_AHEAD_COUNT = 2;
+const FULLSCREEN_IDLE_MS = 1000;
 const DEFAULT_ASPECT_RATIO = 16 / 9;
 
 const players = { local: LocalPlayer, youtube: YouTubePlayer };
@@ -90,6 +103,8 @@ const TVApp: React.FC = () => {
   // New state for play/pause and fullscreen
   const [isPlaying, setIsPlaying] = useState(true); // Assume autoplay initially
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [areControlsHidden, setAreControlsHidden] = useState(false); // By the user
+  const [isIdle, setIsIdle] = useState(false); // No input for a while in fullscreen
   const [showControlsOverlay, setShowControlsOverlay] = useState(false);
 
   const playerRef = useRef<PlayerHandle>(null);
@@ -229,6 +244,66 @@ const TVApp: React.FC = () => {
       document.removeEventListener("fullscreenchange", handleFullscreenChange);
   }, []);
 
+  // In fullscreen, hide everything but the video until the next input
+  useEffect(() => {
+    if (!isFullscreen) return;
+    let idle = false;
+    let ignoreClick = false;
+    let lastPosition = "";
+    let timer: ReturnType<typeof setTimeout>;
+
+    const scheduleIdle = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        // Don't hide the channel list while it's open
+        if (document.activeElement?.tagName === "SELECT") return scheduleIdle();
+        idle = true;
+        setIsIdle(true);
+      }, FULLSCREEN_IDLE_MS);
+    };
+
+    const handleInput = (event: Event) => {
+      if (event instanceof PointerEvent) {
+        if (event.type === "pointermove") {
+          // Browsers can repeat the event when the page changes under a still mouse
+          const position = `${event.screenX},${event.screenY}`;
+          if (position === lastPosition) return;
+          lastPosition = position;
+          // Moving elsewhere means that the channel list was closed
+          const focused = document.activeElement;
+          if (focused instanceof HTMLSelectElement && focused !== event.target)
+            focused.blur();
+        }
+        // The tap that brings the controls back must not press anything
+        if (event.type === "pointerdown")
+          ignoreClick = idle && event.pointerType === "touch";
+      }
+      idle = false;
+      setIsIdle(false);
+      scheduleIdle();
+    };
+
+    const handleClick = (event: MouseEvent) => {
+      if (!ignoreClick) return;
+      ignoreClick = false;
+      event.preventDefault();
+      event.stopPropagation();
+    };
+
+    const inputs = ["pointermove", "pointerdown", "pointerup", "keydown"];
+    inputs.forEach((type) => window.addEventListener(type, handleInput, true));
+    window.addEventListener("click", handleClick, true);
+    scheduleIdle();
+    return () => {
+      inputs.forEach((type) =>
+        window.removeEventListener(type, handleInput, true)
+      );
+      window.removeEventListener("click", handleClick, true);
+      clearTimeout(timer);
+      setIsIdle(false);
+    };
+  }, [isFullscreen]);
+
   // Keyboard navigation
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -316,11 +391,28 @@ const TVApp: React.FC = () => {
 
   const Player = players[currentVideo.source];
   const videoTitle = currentVideo.title ?? (playerTitle || currentVideo.src);
+  const appClass = [
+    "tv-app",
+    isFullscreen && "fullscreen",
+    areControlsHidden && "controls-hidden",
+    isIdle && dragTime === null && "idle",
+  ]
+    .filter(Boolean)
+    .join(" ");
   const buttonClass = (key?: string) =>
     `icon-button ${key && activeKey === key ? "active" : ""}`;
 
   return (
-    <div className='tv-app' ref={appRef}>
+    <div className={appClass} ref={appRef}>
+      <button
+        type='button'
+        className={`${buttonClass()} controls-toggle`}
+        onClick={() => setAreControlsHidden((hidden) => !hidden)}
+        aria-label={areControlsHidden ? "Show controls" : "Hide controls"}
+        title={areControlsHidden ? "Show controls" : "Hide controls"}
+      >
+        {areControlsHidden ? <ControlsHiddenIcon /> : <ControlsShownIcon />}
+      </button>
       <div className='top-bar'>
         <span className='video-name' title={videoTitle}>
           {videoTitle}
@@ -402,7 +494,7 @@ const TVApp: React.FC = () => {
               />
             )}
           </div>
-          {!showPlaceholder && (showControlsOverlay || !isPlaying) && (
+          {!showPlaceholder && ((showControlsOverlay && !isIdle) || !isPlaying) && (
             <div className='video-overlay-controls'>
               {isPlaying ? <PauseIcon /> : <PlayIcon />}
             </div>
